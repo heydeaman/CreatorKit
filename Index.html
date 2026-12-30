@@ -1,0 +1,226 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CreatorKit | YouTube Analytics</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  padding: 24px;
+  background: #10131c;
+  color: #f4f5fa;
+  font-family: Arial, sans-serif;
+}
+.container { max-width: 1000px; margin: auto; }
+h1 { color: #ff4545; }
+.subtitle { color: #a5aabb; }
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(180px,1fr));
+  gap: 15px;
+  margin: 25px 0;
+}
+.card {
+  background: #1c2230;
+  padding: 20px;
+  border-radius: 12px;
+}
+.card small { color: #a5aabb; }
+.value { font-size: 28px; font-weight: bold; margin-top: 12px; }
+.panel {
+  background: #1c2230;
+  padding: 22px;
+  border-radius: 12px;
+  margin-top: 20px;
+}
+input {
+  width: 100%;
+  padding: 12px;
+  margin: 8px 0 15px;
+  background: #10131c;
+  border: 1px solid #343b4d;
+  border-radius: 7px;
+  color: white;
+}
+button {
+  background: #ff4545;
+  color: white;
+  border: none;
+  padding: 12px 20px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+button:hover { background: #dc3030; }
+table { width: 100%; border-collapse: collapse; }
+th,td {
+  padding: 12px 8px;
+  border-bottom: 1px solid #343b4d;
+  text-align: left;
+}
+th { color: #ff7777; }
+.table-wrap { overflow-x: auto; }
+.message { color: #ff8585; }
+@media(max-width:600px) {
+  body { padding: 14px; }
+  .panel { padding: 15px; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>CreatorKit</h1>
+  <p class="subtitle">Your simple YouTube performance dashboard.</p>
+
+  <div class="cards">
+    <div class="card">
+      <small>Total Views</small>
+      <div class="value" id="totalViews">0</div>
+    </div>
+    <div class="card">
+      <small>Total Likes</small>
+      <div class="value" id="totalLikes">0</div>
+    </div>
+    <div class="card">
+      <small>Average Views</small>
+      <div class="value" id="averageViews">0</div>
+    </div>
+    <div class="card">
+      <small>Average Engagement</small>
+      <div class="value" id="averageEngagement">0%</div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <h2>Add Video Performance</h2>
+    <form id="videoForm">
+      <label>Video title</label>
+      <input id="title" required maxlength="100"
+        placeholder="Enter video title">
+
+      <label>Views</label>
+      <input id="views" type="number" min="0"
+        step="1" required placeholder="Example: 5000">
+
+      <label>Likes</label>
+      <input id="likes" type="number" min="0"
+        step="1" required placeholder="Example: 300">
+
+      <label>Comments</label>
+      <input id="comments" type="number" min="0"
+        step="1" required placeholder="Example: 50">
+
+      <p class="message" id="error"></p>
+      <button type="submit">Add Video</button>
+    </form>
+  </div>
+
+  <div class="panel">
+    <h2>Video Performance</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Video</th>
+            <th>Views</th>
+            <th>Likes</th>
+            <th>Comments</th>
+            <th>Engagement</th>
+          </tr>
+        </thead>
+        <tbody id="videoList">
+          <tr><td colspan="5">No videos added yet.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <p class="subtitle">CreatorKit — Open-source YouTube toolkit.</p>
+</div>
+
+<script>
+const videos = [];
+
+const format = number =>
+  new Intl.NumberFormat("en-IN").format(number);
+
+function updateDashboard() {
+  const totalViews = videos.reduce((sum,v) => sum + v.views, 0);
+  const totalLikes = videos.reduce((sum,v) => sum + v.likes, 0);
+  const totalEngagement = videos.reduce(
+    (sum,v) => sum + v.engagement, 0
+  );
+
+  document.getElementById("totalViews").textContent =
+    format(totalViews);
+
+  document.getElementById("totalLikes").textContent =
+    format(totalLikes);
+
+  document.getElementById("averageViews").textContent =
+    format(videos.length ? Math.round(totalViews / videos.length) : 0);
+
+  document.getElementById("averageEngagement").textContent =
+    videos.length
+      ? (totalEngagement / videos.length).toFixed(2) + "%"
+      : "0%";
+
+  document.getElementById("videoList").innerHTML =
+    videos.length
+      ? videos.map(v => `
+        <tr>
+          <td>${escapeHTML(v.title)}</td>
+          <td>${format(v.views)}</td>
+          <td>${format(v.likes)}</td>
+          <td>${format(v.comments)}</td>
+          <td>${v.engagement.toFixed(2)}%</td>
+        </tr>
+      `).join("")
+      : '<tr><td colspan="5">No videos added yet.</td></tr>';
+}
+
+function escapeHTML(value) {
+  return value.replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;",
+    '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
+
+document.getElementById("videoForm").addEventListener(
+  "submit", function(event) {
+    event.preventDefault();
+
+    const title = document.getElementById("title").value.trim();
+    const views = Number(document.getElementById("views").value);
+    const likes = Number(document.getElementById("likes").value);
+    const comments = Number(document.getElementById("comments").value);
+    const error = document.getElementById("error");
+
+    if (!title || ![views, likes, comments].every(
+      n => Number.isSafeInteger(n) && n >= 0
+    )) {
+      error.textContent = "Please enter valid video details.";
+      return;
+    }
+
+    if (likes + comments > views) {
+      error.textContent =
+        "Combined likes and comments cannot exceed views.";
+      return;
+    }
+
+    error.textContent = "";
+
+    const engagement = views
+      ? ((likes + comments) / views) * 100
+      : 0;
+
+    videos.push({title, views, likes, comments, engagement});
+    updateDashboard();
+    this.reset();
+  }
+);
+</script>
+</body>
+</html>
